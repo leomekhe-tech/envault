@@ -18,25 +18,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install dependencies
-        run: pip install cryptography pytest
-      - name: Run tests
-        run: pytest tests/ -v
+      - run: pip install -e ".[dev]"
+      - run: pytest tests/ -v
 
   publish:
     needs: test
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build and publish
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine upload dist/*
         env:
           TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
-        run: |
-          pip install build twine
-          python -m build
-          twine upload dist/*
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
