@@ -58,6 +58,10 @@ envault import .env.local
 
 # Export as .env file
 envault export -o .env.decrypted
+
+# Inject secrets into a subprocess — no .env file needed
+envault env -- python manage.py runserver
+envault env -- docker-compose up
 ```
 
 ---
