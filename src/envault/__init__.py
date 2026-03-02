@@ -22,7 +22,7 @@ except ImportError:
     HAS_CRYPTO = False
 
 VAULT_FILE = ".envault"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 
 def derive_key(password: str, salt: bytes) -> bytes:
@@ -225,6 +225,23 @@ def cmd_import(args):
     print(f"✅ Imported {count} secrets from {env_file}")
 
 
+def cmd_env(args):
+    """Run a command with all vault secrets injected as environment variables"""
+    import subprocess
+    cmd = [c for c in args.command if c != "--"]
+    if not cmd:
+        print("❌ Usage: envault env -- <command> [args...]", file=sys.stderr)
+        sys.exit(1)
+    vault_path = find_vault()
+    pw = get_password()
+    secrets = load_vault(vault_path, pw)
+    env = os.environ.copy()
+    for key, meta in secrets.items():
+        env[key] = meta["value"]
+    result = subprocess.run(cmd, env=env)
+    sys.exit(result.returncode)
+
+
 def cmd_export(args):
     vault_path = find_vault()
     pw = get_password()
@@ -289,6 +306,10 @@ def main():
     p_rot = subparsers.add_parser("rotate", help="Rotate (replace) an existing secret")
     p_rot.add_argument("key", help="Secret key name")
 
+    # env
+    p_env = subparsers.add_parser("env", help="Run a command with secrets injected as env vars")
+    p_env.add_argument("command", nargs=argparse.REMAINDER, help="Command to run (after --)")
+
     args = parser.parse_args()
 
     commands = {
@@ -301,6 +322,7 @@ def main():
         "export": cmd_export,
         "generate": cmd_generate,
         "rotate": cmd_rotate,
+        "env": cmd_env,
     }
     commands[args.command](args)
 
@@ -308,5 +330,19 @@ def main():
 if __name__ == "__main__":
     main()
 
-if __name__ == '__main__':
-    main()
+
+def cmd_run(args):
+    """Run a command with secrets injected as environment variables"""
+    import subprocess
+    vault_path = find_vault()
+    pw = get_password()
+    secrets = load_vault(vault_path, pw)
+    env = os.environ.copy()
+    for key, meta in secrets.items():
+        env[key] = meta["value"]
+    try:
+        result = subprocess.run(args.command, env=env, shell=False)
+        sys.exit(result.returncode)
+    except FileNotFoundError:
+        print(f"❌ Command not found: {args.command[0]}", file=sys.stderr)
+        sys.exit(1)
