@@ -151,6 +151,44 @@ def cmd_list(args):
         print(f"  {key:<30} {val_preview:<20} (updated: {updated})")
 
 
+def cmd_generate(args):
+    """Generate a secure random secret and store it"""
+    import string
+    vault_path = find_vault()
+    pw = get_password()
+    secrets = load_vault(vault_path, pw)
+    alphabet = string.ascii_letters + string.digits
+    if args.special:
+        alphabet += "!@#$%^&*()-_=+[]{}|;:,.<>?"
+    value = "".join(os.urandom(1)[0] % len(alphabet) and alphabet[os.urandom(1)[0] % len(alphabet)]
+                    for _ in range(args.length))
+    # Use secrets module for proper randomness
+    import secrets as sec
+    value = "".join(sec.choice(alphabet) for _ in range(args.length))
+    secrets[args.key] = {"value": value, "updated_at": datetime.now(timezone.utc).isoformat()}
+    save_vault(vault_path, secrets, pw)
+    if args.print:
+        print(value)
+    else:
+        print(f"✅ Generated {args.length}-char secret for {args.key}")
+
+
+def cmd_rotate(args):
+    """Show old value, prompt for new one, update"""
+    vault_path = find_vault()
+    pw = get_password()
+    secrets = load_vault(vault_path, pw)
+    if args.key not in secrets:
+        print(f"❌ Key not found: {args.key}", file=sys.stderr)
+        sys.exit(1)
+    old_preview = secrets[args.key]["value"][:6] + "****"
+    print(f"Rotating {args.key} (current: {old_preview})")
+    new_value = getpass.getpass(f"New value for {args.key}: ")
+    secrets[args.key] = {"value": new_value, "updated_at": datetime.now(timezone.utc).isoformat()}
+    save_vault(vault_path, secrets, pw)
+    print(f"✅ Rotated {args.key}")
+
+
 def cmd_delete(args):
     vault_path = find_vault()
     pw = get_password()
@@ -240,6 +278,17 @@ def main():
     p_export = subparsers.add_parser("export", help="Export to .env file")
     p_export.add_argument("--output", "-o", help="Output file (stdout if omitted)")
 
+    # generate
+    p_gen = subparsers.add_parser("generate", help="Generate a secure random secret")
+    p_gen.add_argument("key", help="Secret key name")
+    p_gen.add_argument("--length", "-l", type=int, default=32, help="Secret length (default: 32)")
+    p_gen.add_argument("--special", "-s", action="store_true", help="Include special characters")
+    p_gen.add_argument("--print", "-p", action="store_true", help="Print the generated value")
+
+    # rotate
+    p_rot = subparsers.add_parser("rotate", help="Rotate (replace) an existing secret")
+    p_rot.add_argument("key", help="Secret key name")
+
     args = parser.parse_args()
 
     commands = {
@@ -250,6 +299,8 @@ def main():
         "delete": cmd_delete,
         "import": cmd_import,
         "export": cmd_export,
+        "generate": cmd_generate,
+        "rotate": cmd_rotate,
     }
     commands[args.command](args)
 

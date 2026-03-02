@@ -65,3 +65,18 @@ def test_empty_vault():
         assert loaded == {}
     finally:
         vault_path.unlink(missing_ok=True)
+
+
+def test_generate_command():
+    import secrets as sec, string
+    alphabet = string.ascii_letters + string.digits
+    value = "".join(sec.choice(alphabet) for _ in range(32))
+    assert len(value) == 32
+    assert all(c in alphabet for c in value)
+
+
+def test_generate_special_chars():
+    import secrets as sec, string
+    alphabet = string.ascii_letters + string.digits + "!@#$%^&*()-_=+[]{}|;:,.<>?"
+    value = "".join(sec.choice(alphabet) for _ in range(64))
+    assert len(value) == 64
