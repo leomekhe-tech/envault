@@ -329,20 +329,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-def cmd_run(args):
-    """Run a command with secrets injected as environment variables"""
-    import subprocess
-    vault_path = find_vault()
-    pw = get_password()
-    secrets = load_vault(vault_path, pw)
-    env = os.environ.copy()
-    for key, meta in secrets.items():
-        env[key] = meta["value"]
-    try:
-        result = subprocess.run(args.command, env=env, shell=False)
-        sys.exit(result.returncode)
-    except FileNotFoundError:
-        print(f"❌ Command not found: {args.command[0]}", file=sys.stderr)
-        sys.exit(1)
